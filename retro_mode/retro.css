@@ -1,0 +1,33 @@
+body, html {
+  font-family: 'Courier New', monospace !important;
+  background-color: #fdf5e6 !important;
+  color: #000080 !important;
+}
+
+a {
+  color: #ff0000 !important;
+  text-decoration: underline !important;
+}
+
+button, input, textarea {
+  font-family: 'Courier New', monospace !important;
+  background-color: #ffe4c4 !important;
+  border: 2px outset #000 !important;
+  color: #000 !important;
+}
+
+img {
+  filter: sepia(1) contrast(1.5) saturate(2);
+}
+
+* {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+
+::selection {
+  background: yellow;
+  color: black;
+}
+

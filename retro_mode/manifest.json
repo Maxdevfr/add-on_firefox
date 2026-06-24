@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Retro Mode",
+  "version": "1.0",
+  "description": "Retro mode",
+  "permissions": ["tabs", "activeTab", "scripting"],
+  "host_permissions": ["<all_urls>"],
+
+  "action": {
+    "default_title": "Activer le mode rétro"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["retro.css"]
+    }
+  ]
+}
