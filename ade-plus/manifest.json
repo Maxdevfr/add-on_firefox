@@ -1,0 +1,18 @@
+{
+  "manifest_version": 2,
+  "name": "Planning UM",
+  "version": "1.0",
+  "description": "Un emploi du temps amélioré pour l'UM",
+  "icons": { "48": "icons/icon.svg", "96": "icons/icon.svg" },
+  "content_scripts": [
+    {
+      "matches": ["https://proseconsult.umontpellier.fr/direct/*"],
+      "js": ["content.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": { "id": "ade-plus@local", "strict_min_version": "115.0" }
+  }
+}
