@@ -239,7 +239,6 @@
         </div>
         <h1 class="adep-week"></h1>
         <p class="adep-status"></p>
-        <button class="adep-btn adep-btn-text adep-switch" data-action="original" title="Afficher la page ADE d'origine (O)">Vue ADE</button>
       </header>
       <main class="adep-content"></main>`;
 
@@ -252,7 +251,6 @@
         previous: () => showWeekOffset(-1),
         next: () => showWeekOffset(1),
         today: showCurrentWeek,
-        original: () => setEnabled(false),
       };
       actions[button.dataset.action]?.();
     });
@@ -264,10 +262,7 @@
     });
     root.appendChild(details);
 
-    const returnButton = createElement("button", "adep-return", "Revenir à la vue simplifiée");
-    returnButton.addEventListener("click", () => setEnabled(true));
-
-    document.body.append(root, returnButton);
+    document.body.append(root);
     document.addEventListener("keydown", handleShortcut);
   }
 

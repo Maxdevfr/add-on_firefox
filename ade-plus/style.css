@@ -1,5 +1,4 @@
-#adeplus-root,
-.adep-return {
+#adeplus-root {
   --background: #ffffff;
   --text: #202124;
   --text-muted: #5f6368;
@@ -14,8 +13,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  #adeplus-root,
-  .adep-return {
+  #adeplus-root {
     --background: #1f1f1f;
     --text: #e3e3e3;
     --text-muted: #a0a0a0;
@@ -118,11 +116,6 @@ html.adep-on body {
 .adep-status strong {
   font-weight: 600;
   color: var(--text);
-}
-
-.adep-switch {
-  margin-left: auto;
-  color: var(--text-muted) !important;
 }
 
 .adep-content {
@@ -364,22 +357,6 @@ html.adep-on body {
 
 .adep-close:hover {
   background: var(--border-light);
-}
-
-.adep-return {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 2147483000;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--background);
-  cursor: pointer;
-}
-
-html.adep-on .adep-return {
-  display: none;
 }
 
 @media (max-width: 760px) {
