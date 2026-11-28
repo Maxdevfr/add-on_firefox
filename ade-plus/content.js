@@ -41,11 +41,6 @@
     return `${twoDigits(Math.floor(minutes / 60))}h${twoDigits(minutes % 60)}`;
   }
 
-  function escapeHtml(text) {
-    const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-    return String(text).replace(/[&<>"']/g, (char) => replacements[char]);
-  }
-
   function capitalizeWords(text) {
     return text.toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu, (match, before, letter) => before + letter.toUpperCase());
   }
@@ -58,11 +53,18 @@
     return date.getHours() * 60 + date.getMinutes();
   }
 
-  function createElement(tag, className, html) {
+  function createElement(tag, className, ...children) {
     const element = document.createElement(tag);
     if (className) element.className = className;
-    if (html !== undefined) element.innerHTML = html;
+    element.append(...children.filter((child) => child !== null && child !== undefined && child !== false && child !== ""));
     return element;
+  }
+
+  function createButton(className, label, title, action) {
+    const button = createElement("button", className, label);
+    if (title) button.title = title;
+    if (action) button.dataset.action = action;
+    return button;
   }
 
   function formatPersonName(rawName) {
@@ -224,25 +226,29 @@
 
   let root;
   let content;
+  let weekTitle;
+  let status;
   let details;
   let isEnabled = settings.read("enabled", true);
 
   function buildInterface() {
-    root = createElement("div", "adep");
-    root.id = "adeplus-root";
-    root.innerHTML = `
-      <header class="adep-bar">
-        <div class="adep-nav">
-          <button class="adep-btn" data-action="previous" title="Semaine précédente (←)" aria-label="Semaine précédente">‹</button>
-          <button class="adep-btn" data-action="next" title="Semaine suivante (→)" aria-label="Semaine suivante">›</button>
-          <button class="adep-btn adep-btn-text" data-action="today" title="Revenir à cette semaine (T)">Aujourd'hui</button>
-        </div>
-        <h1 class="adep-week"></h1>
-        <p class="adep-status"></p>
-      </header>
-      <main class="adep-content"></main>`;
+    weekTitle = createElement("h1", "adep-week");
+    status = createElement("p", "adep-status");
 
-    content = root.querySelector(".adep-content");
+    const navigation = createElement(
+      "div",
+      "adep-nav",
+      createButton("adep-btn", "‹", "Semaine précédente (←)", "previous"),
+      createButton("adep-btn", "›", "Semaine suivante (→)", "next"),
+      createButton("adep-btn adep-btn-text", "Aujourd'hui", "Revenir à cette semaine (T)", "today")
+    );
+
+    content = createElement("main", "adep-content");
+    details = createElement("div", "adep-details");
+    details.hidden = true;
+
+    root = createElement("div", "adep", createElement("header", "adep-bar", navigation, weekTitle, status), content, details);
+    root.id = "adeplus-root";
 
     root.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
@@ -255,12 +261,9 @@
       actions[button.dataset.action]?.();
     });
 
-    details = createElement("div", "adep-details");
-    details.hidden = true;
     details.addEventListener("click", (event) => {
       if (event.target === details || event.target.closest(".adep-close")) details.hidden = true;
     });
-    root.appendChild(details);
 
     document.body.append(root);
     document.addEventListener("keydown", handleShortcut);
@@ -298,63 +301,80 @@
         ? `${firstDate.getDate()} – ${format(lastDate, { day: "numeric", month: "long", year: "numeric" })}`
         : `${format(firstDate, { day: "numeric", month: "long" })} – ${format(lastDate, { day: "numeric", month: "long", year: "numeric" })}`;
 
-    return weekNumber ? `${range} <span class="adep-week-number">semaine ${weekNumber}</span>` : range;
+    return [range, weekNumber && createElement("span", "adep-week-number", `semaine ${weekNumber}`)];
   }
 
   function describeToday(planning) {
     const now = new Date();
     const today = planning.days.find((day) => isSameDay(day.date, now));
-    if (!today || today.courses.length === 0) return "";
+    if (!today || today.courses.length === 0) return [];
 
     const currentMinute = minutesSinceMidnight(now);
     const current = today.courses.find((course) => course.start <= currentMinute && currentMinute < course.end);
     const upcoming = today.courses.find((course) => course.start > currentMinute);
-    const where = (course) => (course.rooms[0] ? `, ${escapeHtml(course.rooms[0])}` : "");
+    const where = (course) => (course.rooms[0] ? `, ${course.rooms[0]}` : "");
 
     if (current) {
-      return `Maintenant : <strong>${escapeHtml(current.title)}</strong>${where(current)}, jusqu'à ${formatTime(current.end)}`;
+      return ["Maintenant : ", createElement("strong", null, current.title), `${where(current)}, jusqu'à ${formatTime(current.end)}`];
     }
     if (upcoming) {
-      return `Prochain cours : <strong>${escapeHtml(upcoming.title)}</strong>${where(upcoming)}, à ${formatTime(upcoming.start)}`;
+      return ["Prochain cours : ", createElement("strong", null, upcoming.title), `${where(upcoming)}, à ${formatTime(upcoming.start)}`];
     }
-    return "Plus de cours aujourd'hui";
+    return ["Plus de cours aujourd'hui"];
   }
 
-  function courseCardHtml(course) {
+  function createCourseCard(course) {
     const duration = course.end - course.start;
     const rooms = course.rooms.join(", ");
     const showTeachers = course.teachers.length > 0 && duration >= 75;
 
-    return `
-      <span class="adep-course-time">${formatTime(course.start)} – ${formatTime(course.end)}</span>
-      <span class="adep-course-title">${escapeHtml(course.title)}</span>
-      ${rooms ? `<span class="adep-course-room">${escapeHtml(rooms)}</span>` : ""}
-      ${showTeachers ? `<span class="adep-course-teacher">${escapeHtml(course.teachers.join(", "))}</span>` : ""}
-      ${course.isExam ? `<span class="adep-course-tag">Évaluation</span>` : ""}`;
+    return createElement(
+      "button",
+      null,
+      createElement("span", "adep-course-time", `${formatTime(course.start)} – ${formatTime(course.end)}`),
+      createElement("span", "adep-course-title", course.title),
+      rooms && createElement("span", "adep-course-room", rooms),
+      showTeachers && createElement("span", "adep-course-teacher", course.teachers.join(", ")),
+      course.isExam && createElement("span", "adep-course-tag", "Évaluation")
+    );
   }
 
   function showDetails(course) {
-    const row = (label, values) => {
-      const list = Array.isArray(values) ? values : [values];
-      if (list.length === 0 || !list[0]) return "";
-      return `<dt>${label}</dt><dd>${list.map(escapeHtml).join("<br>")}</dd>`;
+    const rows = [];
+    const addRow = (label, values) => {
+      const list = (Array.isArray(values) ? values : [values]).filter(Boolean);
+      if (list.length === 0) return;
+      const value = createElement("dd");
+      list.forEach((item, index) => {
+        if (index > 0) value.append(document.createElement("br"));
+        value.append(item);
+      });
+      rows.push(createElement("dt", null, label), value);
     };
-    const date = course.date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
-    details.innerHTML = `
-      <section class="adep-details-panel" style="--course-color:${course.color}" role="dialog" aria-label="${escapeHtml(course.title)}">
-        <button class="adep-close" aria-label="Fermer">×</button>
-        <p class="adep-details-date">${date}, ${formatTime(course.start)} – ${formatTime(course.end)}</p>
-        <h2>${escapeHtml(course.title)}</h2>
-        <dl>
-          ${row("Salle", course.rooms)}
-          ${row(course.teachers.length > 1 ? "Enseignants" : "Enseignant", course.teachers)}
-          ${row("Groupes", course.groups.join(", "))}
-          ${row("Lieu", course.places)}
-        </dl>
-      </section>`;
+    addRow("Salle", course.rooms);
+    addRow(course.teachers.length > 1 ? "Enseignants" : "Enseignant", course.teachers);
+    addRow("Groupes", course.groups.join(", "));
+    addRow("Lieu", course.places);
+
+    const date = course.date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    const closeButton = createButton("adep-close", "×", "Fermer");
+
+    const panel = createElement(
+      "section",
+      "adep-details-panel",
+      closeButton,
+      createElement("p", "adep-details-date", `${date}, ${formatTime(course.start)} – ${formatTime(course.end)}`),
+      createElement("h2", null, course.title),
+      createElement("dl", null, ...rows)
+    );
+    panel.style.setProperty("--course-color", course.color);
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", course.title);
+
+    details.replaceChildren(panel);
     details.hidden = false;
-    details.querySelector(".adep-close").focus();
+    closeButton.focus();
   }
 
   function getVisibleHours(courses) {
@@ -372,12 +392,12 @@
 
     const planning = readPlanning();
     if (!planning) {
-      content.innerHTML = `<p class="adep-message">Chargement du planning…</p>`;
+      content.replaceChildren(createElement("p", "adep-message", "Chargement du planning…"));
       return;
     }
 
-    root.querySelector(".adep-week").innerHTML = describeWeek(planning);
-    root.querySelector(".adep-status").innerHTML = describeToday(planning);
+    weekTitle.replaceChildren(...describeWeek(planning).filter(Boolean));
+    status.replaceChildren(...describeToday(planning));
 
     const allCourses = planning.days.flatMap((day) => day.courses);
     const hours = getVisibleHours(allCourses);
@@ -392,13 +412,17 @@
     const calendar = createElement("div", "adep-calendar");
     calendar.style.setProperty("--day-count", days.length);
 
-    const header = createElement("div", "adep-calendar-header");
-    header.appendChild(createElement("div"));
+    const header = createElement("div", "adep-calendar-header", createElement("div"));
     for (const day of days) {
       const isToday = isSameDay(day.date, now);
       const shortName = day.name.slice(0, 3);
-      header.appendChild(
-        createElement("div", "adep-day-name" + (isToday ? " is-today" : ""), `${shortName}. <strong>${day.date.getDate()}</strong>`)
+      header.append(
+        createElement(
+          "div",
+          "adep-day-name" + (isToday ? " is-today" : ""),
+          `${shortName}. `,
+          createElement("strong", null, String(day.date.getDate()))
+        )
       );
     }
 
@@ -408,9 +432,9 @@
     for (let minute = hours.first; minute < hours.last; minute += 60) {
       const label = createElement("span", "adep-hour", `${minute / 60}h`);
       label.style.top = toPercent(minute) + "%";
-      hourColumn.appendChild(label);
+      hourColumn.append(label);
     }
-    body.appendChild(hourColumn);
+    body.append(hourColumn);
 
     for (const day of days) {
       const isToday = isSameDay(day.date, now);
@@ -419,39 +443,39 @@
       for (let minute = hours.first + 60; minute < hours.last; minute += 60) {
         const line = createElement("div", "adep-hour-line");
         line.style.top = toPercent(minute) + "%";
-        column.appendChild(line);
+        column.append(line);
       }
 
       for (const course of day.courses) {
-        const classes = ["adep-course"];
-        if (course.end - course.start < 60) classes.push("is-short");
-        if (course.isExam) classes.push("is-exam");
-        if (isToday && course.end <= currentMinute) classes.push("is-past");
+        const card = createCourseCard(course);
+        card.classList.add("adep-course");
+        if (course.end - course.start < 60) card.classList.add("is-short");
+        if (course.isExam) card.classList.add("is-exam");
+        if (isToday && course.end <= currentMinute) card.classList.add("is-past");
 
-        const card = createElement("button", classes.join(" "), courseCardHtml(course));
         card.style.setProperty("--course-color", course.color);
         card.style.top = toPercent(course.start) + "%";
         card.style.height = toPercent(course.end) - toPercent(course.start) + "%";
         card.style.left = `calc(${course.offset * 100}% + 2px)`;
         card.style.width = `calc(${course.span * 100}% - 4px)`;
         card.addEventListener("click", () => showDetails(course));
-        column.appendChild(card);
+        column.append(card);
       }
 
       if (isToday && currentMinute > hours.first && currentMinute < hours.last) {
         const nowLine = createElement("div", "adep-now");
         nowLine.style.top = toPercent(currentMinute) + "%";
-        column.appendChild(nowLine);
+        column.append(nowLine);
       }
 
-      body.appendChild(column);
+      body.append(column);
     }
 
     calendar.append(header, body);
     content.replaceChildren(calendar);
 
     if (allCourses.length === 0) {
-      content.appendChild(createElement("p", "adep-message adep-message-overlay", "Aucun cours cette semaine."));
+      content.append(createElement("p", "adep-message adep-message-overlay", "Aucun cours cette semaine."));
     }
   }
 
